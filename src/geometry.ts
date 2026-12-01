@@ -1,5 +1,5 @@
 import { BoxGeometry, BufferGeometry, CylinderGeometry, Matrix4, SphereGeometry, TorusGeometry, Vector3, Float32BufferAttribute } from 'three';
-import type { TurbineSpec } from './domain';
+import type { ModelPresetId, TurbineSpec } from './domain';
 export interface MeshPart { id: string; material: string; positions: number[]; normals: number[] }
 export interface TurbineMesh { parts: MeshPart[]; triangleCount: number; hub: [number, number, number]; rotorRadius: number; bounds: { min: number[]; max: number[] }; staticTop: number }
 export const MATERIALS: Record<string, { color: [number, number, number]; label: string }> = {
@@ -11,9 +11,14 @@ export const MATERIALS: Record<string, { color: [number, number, number]; label:
 };
 // Concept dimensions in metres: all non-input dimensions are estimated; see docs/PRESET.md.
 export const PRESET = { towerBottomRadius: 4.1, towerTopRadius: 2.3, housingRadius: 5.1, housingDepth: 2.4, housingY: 1.25, nacelleLength: 13.5, rotorY: 4.5 };
+const ROTOR_POSITION: Record<ModelPresetId, number> = {
+  'enercon-e175-concept': PRESET.rotorY,
+  'vestas-v162-concept': 3.55,
+  'sgre-sg170-concept': 3.75,
+};
 export function buildTurbineMesh(spec: TurbineSpec): TurbineMesh {
   const parts: MeshPart[] = [];
-  const H = spec.hubHeightM, R = spec.rotorDiameterM / 2, rotorY = PRESET.rotorY;
+  const H = spec.hubHeightM, R = spec.rotorDiameterM / 2, rotorY = ROTOR_POSITION[spec.modelPresetId];
   const add = (id: string, material: string, source: BufferGeometry, matrix: Matrix4) => {
     source.applyMatrix4(matrix);
     const g = source.index ? source.toNonIndexed() : source;
@@ -27,18 +32,44 @@ export function buildTurbineMesh(spec: TurbineSpec): TurbineMesh {
   add('tower', 'shell', new CylinderGeometry(PRESET.towerTopRadius, PRESET.towerBottomRadius, towerLength, 48, 1), at(0, 0, towerLength / 2).multiply(new Matrix4().makeRotationX(Math.PI / 2)));
   add('tower-base', 'base', new CylinderGeometry(4.12, 4.12, Math.min(3, towerLength / 2), 48), at(0, 0, Math.min(3, towerLength / 2) / 2).multiply(new Matrix4().makeRotationX(Math.PI / 2)));
   box('yaw-connection', 'shell', 4.6, 5.2, 3.5, 0, -0.6, H - 3.2);
-  add('generator-housing', 'shell', new CylinderGeometry(5.1, 5.1, 2.4, 64), at(0, 1.25, H));
-  for (const y of [0.07, 2.43]) add(`housing-ring-${y}`, 'trim', new TorusGeometry(4.96, 0.065, 6, 64), at(0, y, H).multiply(new Matrix4().makeRotationX(Math.PI / 2)));
-  for (let i = 0; i < 16; i++) {
-    const a = i * Math.PI / 8;
-    const m = at(Math.sin(a) * 4.52, 2.467, H + Math.cos(a) * 4.52).multiply(new Matrix4().makeRotationY(a));
-    add(`housing-panel-${i}`, 'trim', new BoxGeometry(0.028, 0.025, 0.74), m);
+  if (spec.modelPresetId === 'enercon-e175-concept') {
+    add('generator-housing', 'shell', new CylinderGeometry(5.1, 5.1, 2.4, 64), at(0, 1.25, H));
+    for (const y of [0.07, 2.43]) add(`housing-ring-${y}`, 'trim', new TorusGeometry(4.96, 0.065, 6, 64), at(0, y, H).multiply(new Matrix4().makeRotationX(Math.PI / 2)));
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8;
+      const m = at(Math.sin(a) * 4.52, 2.467, H + Math.cos(a) * 4.52).multiply(new Matrix4().makeRotationY(a));
+      add(`housing-panel-${i}`, 'trim', new BoxGeometry(0.028, 0.025, 0.74), m);
+    }
+    box('rear-nacelle', 'shell', 4.8, 13.5, 4.3, 0, -7.45, H - 0.15);
+    box('nacelle-underbody', 'trim', 3.6, 10.8, 0.36, 0, -7.3, H - 2.48);
+    box('rear-vent', 'dark', 3.5, 0.09, 2.5, 0, -14.24, H);
+    for (let i = 0; i < 8; i++) box(`vent-louver-${i}`, 'trim', 3.55, 0.11, 0.07, 0, -14.30, H - 1.1 + i * 0.31);
+    for (let i = 0; i < 6; i++) for (const x of [-2.405, 2.405]) box(`nacelle-panel-${i}-${x}`, 'trim', 0.035, 0.04, 3.9, x, -1.2 - i * 2.5, H - 0.15);
+  } else if (spec.modelPresetId === 'vestas-v162-concept') {
+    box('vestas-nacelle', 'shell', 5.4, 12.5, 4.25, 0, -4.55, H - 0.3);
+    box('vestas-roof', 'shell', 5.0, 11.9, 0.36, 0, -4.55, H + 1.91);
+    add('vestas-front-collar', 'shell', new CylinderGeometry(1.7, 2.12, 1.5, 32), at(0, 1.75, H));
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 19; i++) {
+        box(`vestas-panel-${side}-${i}`, 'trim', 0.055, 0.075, 3.45, side * 2.71, 0.95 - i * 0.60, H - 0.3);
+      }
+    }
+    box('vestas-rear-grille', 'trim', 3.4, 0.12, 1.8, 0, -10.86, H + 0.1);
+  } else {
+    box('sgre-nacelle', 'shell', 5.6, 15.3, 4.45, 0, -6.0, H - 0.05);
+    box('sgre-front-step', 'shell', 4.8, 3.3, 1.1, 0, 0.65, H + 1.88);
+    add('sgre-front-collar', 'shell', new CylinderGeometry(1.9, 2.18, 1.55, 32), at(0, 1.97, H));
+    box('sgre-underbody-box', 'shell', 2.0, 3.55, 2.3, 2.05, -2.7, H - 3.12);
+    box('sgre-roof-equipment', 'trim', 3.6, 0.32, 1.05, 0, -12.1, H + 2.64);
+    for (const x of [-1.25, 1.25]) {
+      for (const heightOffset of [-1.07, 0.64]) {
+        const z = H + heightOffset;
+        const name = `sgre-rear-opening-${x}-${heightOffset}`;
+        add(name, 'dark', new CylinderGeometry(0.68, 0.68, 0.12, 24), at(x, -13.68, z));
+        add(name + '-rim', 'trim', new TorusGeometry(0.68, 0.075, 8, 24), at(x, -13.74, z).multiply(new Matrix4().makeRotationX(Math.PI / 2)));
+      }
+    }
   }
-  box('rear-nacelle', 'shell', 4.8, 13.5, 4.3, 0, -7.45, H - 0.15);
-  box('nacelle-underbody', 'trim', 3.6, 10.8, 0.36, 0, -7.3, H - 2.48);
-  box('rear-vent', 'dark', 3.5, 0.09, 2.5, 0, -14.24, H);
-  for (let i = 0; i < 8; i++) box(`vent-louver-${i}`, 'trim', 3.55, 0.11, 0.07, 0, -14.30, H - 1.1 + i * 0.31);
-  for (let i = 0; i < 6; i++) for (const x of [-2.405, 2.405]) box(`nacelle-panel-${i}-${x}`, 'trim', 0.035, 0.04, 3.9, x, -1.2 - i * 2.5, H - 0.15);
   const hubRadius = Math.min(3.4, R * 0.24);
   add('hub', 'blade', new SphereGeometry(1, 32, 20), at(0, rotorY - 0.35, H).multiply(new Matrix4().makeScale(hubRadius, Math.min(2.1, R * 0.13), hubRadius)));
   for (let blade = 0; blade < 3; blade++) {

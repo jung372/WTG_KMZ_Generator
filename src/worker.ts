@@ -1,13 +1,9 @@
-import { buildTurbineMesh } from './geometry';
-import { inputHash, packageKmz, writeDae, writeKml } from './exporters';
-import type { TurbineSpec } from './domain';
-self.onmessage = async (event: MessageEvent<{ spec: TurbineSpec; revision: number }>) => {
-  const { spec, revision } = event.data;
+import { generateKmz } from './exporters';
+import type { GenerateRequest } from './types';
+self.onmessage = async (event: MessageEvent<GenerateRequest>) => {
+  const { revision } = event.data;
   try {
-    const start = performance.now();
-    const mesh = buildTurbineMesh(spec), geometryMs = performance.now() - start;
-    const hash = await inputHash(spec);
-    const bytes = packageKmz(writeKml(spec, revision, hash), writeDae(mesh));
-    self.postMessage({ ok: true, spec, revision, mesh, bytes, hash, geometryMs, totalMs: performance.now() - start }, { transfer: [bytes.buffer] });
+    const result = await generateKmz(event.data);
+    self.postMessage(result, { transfer: [result.bytes.buffer] });
   } catch (error) { self.postMessage({ ok: false, revision, message: error instanceof Error ? error.message : '모델 생성 실패' }); }
 };

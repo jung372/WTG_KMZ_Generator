@@ -44,14 +44,22 @@ schema = etree.XMLSchema(etree.parse(str(SCHEMAS / 'ogckml22.xsd'), xml_parser))
 with ZipFile(args.kmz) as archive:
     kml = etree.fromstring(archive.read('doc.kml'), xml_parser)
     schema.assertValid(kml)
-    dae = etree.fromstring(archive.read('models/turbine.dae'), xml_parser)
-    ns = {'c': 'http://www.collada.org/2005/11/COLLADASchema'}
-    ids = set(dae.xpath('//@id'))
-    for ref in dae.xpath('//@source | //@url | //@target'):
-        if ref.startswith('#'):
-            assert ref[1:] in ids, ref
-    triangles = sum(int(t.get('count')) for t in dae.xpath('//c:triangles', namespaces=ns))
-    assert triangles <= 15000
-    assert dae.get('version') == '1.4.1'
-    assert dae.find('c:asset/c:up_axis', ns).text == 'Z_UP'
-print(json.dumps({'kmlXsd': 'passed', 'daeXmlAndReferences': 'passed', 'daeFullXsd': 'not run', 'triangles': triangles}))
+    kml_ns = {'k': 'http://www.opengis.net/kml/2.2'}
+    links = kml.xpath('//k:Placemark/k:Model/k:Link/k:href/text()', namespaces=kml_ns)
+    model_paths = set(links)
+    assert links and model_paths == set(archive.namelist()) - {'doc.kml'}
+    triangles = 0
+    for model_path in model_paths:
+        dae = etree.fromstring(archive.read(model_path), xml_parser)
+        ns = {'c': 'http://www.collada.org/2005/11/COLLADASchema'}
+        ids = set(dae.xpath('//@id'))
+        for ref in dae.xpath('//@source | //@url | //@target'):
+            if ref.startswith('#'):
+                assert ref[1:] in ids, ref
+        count = sum(int(t.get('count')) for t in dae.xpath('//c:triangles', namespaces=ns))
+        assert count <= 15000
+        assert dae.get('version') == '1.4.1'
+        assert dae.find('c:asset/c:up_axis', ns).text == 'Z_UP'
+        triangles += count
+print(json.dumps({'kmlXsd': 'passed', 'daeXmlAndReferences': 'passed', 'daeFullXsd': 'not run',
+                  'turbines': len(links), 'daeModels': len(model_paths), 'triangles': triangles}))

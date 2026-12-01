@@ -25,3 +25,15 @@
 - [Electron Security](https://www.electronjs.org/docs/latest/tutorial/security): main·renderer 격리와 IPC 제한
 
 적용 의존성의 정확한 버전은 package-lock.json, 출력 속성의 generatorVersion·presetVersion은 KMZ의 ExtendedData로 추적합니다.
+
+## Vestas V162 및 SGRE SG170
+
+| 프리셋 | 기준 로터 직경 | 나셀 모델링 기준 |
+|---|---:|---|
+| Vestas V162 (v162-concept-1) | 162m | 첨부 사진의 각진 외함과 측면 세로 패널, 전면 허브 연결부 |
+| SGRE SG170 (sg170-concept-1) | 170m | 첨부 사진의 길고 각진 외함, 타워 옆 하부 박스, 후면 2×2 원형 개구부 |
+
+기준 직경은 제조사 제품 사양을 사용합니다. 두 프리셋의 나셀 치수와 돌출부 위치는 개략 모델링을 위한 추정값입니다. 실제 로터 직경을 바꾸면 회전 반경이 바뀌며 프리셋의 나셀 형상은 유지됩니다.
+
+- [Vestas EnVentus V162 공식 사양](https://www.vestas.com/en/energy-solutions/onshore-wind-turbines/enventus-platform/v162-6-2-mw/)
+- [Siemens Gamesa SG 7.0-170 공식 사양](https://www.siemensgamesa.com/global/en/home/products-and-services/onshore/wind-turbine-sg-7-0-170.html)
